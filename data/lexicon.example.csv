@@ -1,0 +1,4 @@
+id,name,type,aliases,sounds_like,location,parent,notes
+mars,Mars,location,the Red Planet,,,,
+olympus-station,Olympus Station,location,Olympus,,,mars,
+kael-varn,Kael Varn,character,Kael,kale varn;kale barn,olympus-station,,Ship's broker

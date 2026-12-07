@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src 'self' mediastream: blob:">
+  <title>Caption Stage - Operator</title>
+  <link rel="stylesheet" href="operator.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Caption Stage</div>
+
+    <label class="field">
+      <span>Engine</span>
+      <select id="engine"></select>
+    </label>
+    <span id="engine-status" class="pill">idle</span>
+    <span id="failover" class="failover hidden">
+      <span id="failover-text"></span>
+      <button id="failover-retry">Retry cloud</button>
+    </span>
+
+    <label class="field grow">
+      <span>Microphone</span>
+      <select id="mic"></select>
+    </label>
+    <div class="meter" title="Mic level"><div id="meter-bar"></div></div>
+
+    <div class="session">
+      <span id="session-id" class="muted"></span>
+      <button id="new-session" title="Start a new session log">New session</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main class="transcript-pane">
+      <div id="transcript" class="transcript" tabindex="-1"></div>
+      <button id="jump" class="jump hidden">Jump to latest</button>
+      <footer class="hint">
+        <kbd>Space</kbd> hold to talk · <kbd>L</kbd> lock open · <kbd>Ctrl+Shift+L</kbd> lock from any app ·
+        <kbd>0</kbd>–<kbd>4</kbd> speaker · <kbd>E</kbd> edit last · <kbd>C</kbd> clear screen · <kbd>B</kbd> blackout
+      </footer>
+    </main>
+
+    <aside class="side">
+      <section class="panel record">
+        <button id="ptt" class="ptt">
+          <span class="ptt-label">Hold to talk</span>
+          <span class="ptt-sub">or hold Space</span>
+        </button>
+        <button id="lock" class="lock">Lock open</button>
+        <div id="rec-state" class="rec-state">Not recording</div>
+      </section>
+
+      <section class="panel">
+        <h2>Speaker</h2>
+        <div id="speaker-buttons" class="speaker-buttons"></div>
+        <details>
+          <summary>Rename speakers</summary>
+          <div id="speaker-edit" class="speaker-edit"></div>
+        </details>
+      </section>
+
+      <section class="panel">
+        <h2>Stage display</h2>
+        <div class="row">
+          <button id="clear">Clear screen</button>
+          <button id="blackout" class="toggle">Blackout</button>
+          <button id="show-display">Show window</button>
+        </div>
+        <label class="field"><span>Text size</span><input id="font-scale" type="range" min="0.6" max="1.8" step="0.05"></label>
+        <div class="checks">
+          <label><input type="checkbox" id="opt-speakers"> Speaker names</label>
+          <label><input type="checkbox" id="opt-interim"> Live words</label>
+          <label><input type="checkbox" id="opt-highlight"> Highlight names</label>
+          <label><input type="checkbox" id="opt-tilt"> Crawl tilt</label>
+        </div>
+        <div class="row">
+          <select id="display-select"></select>
+          <label class="inline"><input type="checkbox" id="opt-fullscreen"> Fullscreen</label>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Mind map</h2>
+        <label class="inline"><input type="checkbox" id="map-enabled"> Show map</label>
+        <label class="field"><span>Layout</span>
+          <select id="map-layout">
+            <option value="split">Side by side with captions</option>
+            <option value="separate">Its own screen</option>
+          </select>
+        </label>
+        <label class="field" id="map-split-row"><span>Captions width</span><input id="map-split" type="range" min="0.3" max="0.7" step="0.05"></label>
+        <label class="field hidden" id="map-screen-row"><span>Screen</span><select id="map-screen"></select></label>
+        <label class="inline"><input type="checkbox" id="map-hinted"> Show undiscovered links as "?"</label>
+        <label class="field"><span>We are here</span><select id="map-here"></select></label>
+        <div class="muted small">Auto follows phrases like "you arrive at…", "inside…", "head to…".</div>
+        <button id="map-relayout">Re-arrange map</button>
+        <h3 class="sub">Connections to check <span id="conn-count" class="muted"></span></h3>
+        <div id="connections" class="connections"></div>
+        <button id="conn-restore" class="subtle hidden">Restore removed</button>
+      </section>
+
+      <section class="panel">
+        <h2>Lexicon <span id="lex-count" class="muted"></span></h2>
+        <div class="muted small" id="lex-file"></div>
+        <div class="row">
+          <button id="lex-open">Edit file</button>
+          <button id="lex-reload">Reload</button>
+        </div>
+        <p class="muted small">Saved changes reload automatically.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Discussed so far <span id="world-count" class="muted"></span></h2>
+        <div id="world" class="world"></div>
+        <button id="world-reset" class="danger subtle">Reset map memory…</button>
+      </section>
+
+      <section class="panel">
+        <h2>Offline engine (Local Whisper)</h2>
+        <div id="whisper-setup" class="whisper-setup"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Cloud API keys</h2>
+        <div id="keys" class="keys"></div>
+        <p class="muted small">Keys are encrypted with your Windows/Linux login and stay on this computer. A key in .env takes priority.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Sessions</h2>
+        <div class="row">
+          <button id="export">Export transcript</button>
+          <button id="sessions-folder">Open folder</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="../shared/render-text.js"></script>
+  <script src="operator.js"></script>
+</body>
+</html>

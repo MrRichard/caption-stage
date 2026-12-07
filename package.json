@@ -1,0 +1,81 @@
+{
+  "name": "caption-stage",
+  "productName": "Caption Stage",
+  "version": "0.1.0",
+  "description": "Live captioning stage display with lexicon-aware corrections and a persistent world map.",
+  "main": "src/main/main.js",
+  "private": true,
+  "author": {
+    "name": "Caption Stage",
+    "email": "maintainer@example.com"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "mock": "electron . --engine=mock",
+    "check": "node scripts/check.js",
+    "selftest": "electron . --engine=mock --selftest=selftest-output",
+    "test": "node scripts/test-lexicon.js && node scripts/test-whisper.js",
+    "setup-whisper": "node scripts/setup-whisper.js",
+    "icon": "electron scripts/make-icon.js",
+    "pack": "electron-builder --dir",
+    "dist:win": "electron-builder --win nsis",
+    "dist:linux": "electron-builder --linux deb AppImage"
+  },
+  "build": {
+    "appId": "app.captionstage.desktop",
+    "productName": "Caption Stage",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "data/lexicon.example.yaml",
+      "data/lexicon.example.csv",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "docs",
+        "to": "docs"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "Caption-Stage-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "deb",
+        "AppImage"
+      ],
+      "category": "AudioVideo",
+      "icon": "build/icon.png",
+      "synopsis": "Live captions and a story map for the screen behind you",
+      "artifactName": "caption-stage-${version}-${arch}.${ext}"
+    },
+    "deb": {
+      "depends": [
+        "libasound2",
+        "libsecret-1-0"
+      ]
+    }
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}

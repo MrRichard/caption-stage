@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Caption Stage - Map</title>
+  <link rel="stylesheet" href="map.css">
+</head>
+<body>
+  <svg id="map" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="halo">
+        <stop offset="0%" stop-color="#fff" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <g id="viewport">
+      <g id="edges"></g>
+      <g id="edge-labels"></g>
+      <g id="nodes"></g>
+    </g>
+  </svg>
+  <!-- Lines from on-screen people/places to notes about distant ones. -->
+  <svg id="note-lines" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="notes"></div>
+  <div id="here"></div>
+  <div id="empty">The map fills in as names come up.</div>
+  <div id="legend"></div>
+  <script src="map.js"></script>
+</body>
+</html>

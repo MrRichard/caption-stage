@@ -1,0 +1,139 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  cursor: none;
+  background: radial-gradient(ellipse at 50% 45%, #0d1420 0%, #05070b 70%, #000 100%);
+  color: #fff;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+}
+
+#map { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* ---------- edges */
+.edge { stroke: #8fa3bf; stroke-opacity: 0.45; stroke-width: 2; fill: none; transition: stroke-opacity 600ms; }
+.edge.co { stroke-dasharray: 2 8; stroke-linecap: round; stroke-opacity: 0.28; }
+.edge.hint { stroke-dasharray: 3 7; stroke-opacity: 0.16; }
+.edge.hot { stroke: #fff; stroke-opacity: 0.85; }
+.edge-label {
+  font-size: 13px;
+  fill: #9fb0c8;
+  fill-opacity: 0.75;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #05070b;
+  stroke-width: 5px;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- nodes */
+.node { transition: opacity 900ms; }
+.node.entering { opacity: 0; }
+.node .body { stroke-width: 3; transition: r 600ms ease; }
+.node .halo { fill: url(#halo); opacity: 0; transition: opacity 1.2s; pointer-events: none; }
+.node.recent .halo { opacity: 0.55; }
+.node.pulse .ring { animation: ping 2.2s ease-out; }
+.node .ring { fill: none; stroke: currentColor; stroke-width: 3; opacity: 0; }
+@keyframes ping {
+  0%   { opacity: 0.9; transform: scale(1); }
+  100% { opacity: 0;   transform: scale(2.6); }
+}
+.node .ring { transform-box: fill-box; transform-origin: center; }
+.node .label {
+  font-size: 22px;
+  font-weight: 600;
+  fill: #f4f6fa;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #05070b;
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.node.type-location .label { font-size: 26px; font-weight: 700; letter-spacing: 0.02em; }
+.node .count { font-size: 13px; fill: #000; fill-opacity: 0.55; text-anchor: middle; font-weight: 700; }
+.node.hinted { opacity: 0.35; }
+.node.hinted .body { fill: none !important; stroke-dasharray: 4 5; }
+.node.hinted .label { font-size: 18px; fill: #9fb0c8; }
+
+#empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #5b6779;
+  font-size: 3vh;
+  letter-spacing: 0.04em;
+  transition: opacity 600ms;
+}
+body.has-nodes #empty { opacity: 0; }
+
+#legend {
+  position: absolute;
+  left: 2.2vw;
+  bottom: 2.2vh;
+  display: flex;
+  gap: 1.4vw;
+  font-size: 1.5vh;
+  color: #9fb0c8;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#legend span::before {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 50%;
+  margin-right: 0.5em;
+  vertical-align: -0.1em;
+  background: var(--c);
+}
+
+/* ---------- current location */
+.node.here .body { stroke: #fff; stroke-opacity: 0.95; stroke-width: 5; }
+.node .pin { font-size: 13px; font-weight: 700; letter-spacing: 0.18em; fill: #ffd166; text-anchor: middle; opacity: 0; }
+.node.here .pin { opacity: 0.95; }
+#here {
+  position: absolute;
+  top: 2.2vh;
+  left: 2.2vw;
+  font-size: 1.7vh;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #9fb0c8;
+}
+#here b { color: #fff; letter-spacing: 0.04em; font-size: 1.25em; text-transform: none; margin-left: 0.4em; }
+
+/* ---------- spotlight: most recently mentioned person */
+.node.spotlight .body { stroke: #fff; stroke-opacity: 1; stroke-width: 5; }
+.node.spotlight .halo { opacity: 0.9; }
+.node.spotlight .label { font-size: 30px; font-weight: 800; }
+.node.spotlight .ring { animation: breathe 2.6s ease-in-out infinite; opacity: 0.8; }
+@keyframes breathe {
+  0%, 100% { transform: scale(1.25); opacity: 0.75; }
+  50%      { transform: scale(1.7);  opacity: 0.15; }
+}
+
+/* ---------- edge notes for distant connections */
+#note-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#note-lines path { fill: none; stroke: #c6d3e6; stroke-opacity: 0.45; stroke-width: 2; stroke-dasharray: 6 6; }
+#note-lines path.spot { stroke: #fff; stroke-opacity: 0.9; stroke-dasharray: none; stroke-width: 2.5; }
+#notes { position: absolute; inset: 0; pointer-events: none; }
+.note {
+  position: absolute;
+  width: 270px;
+  padding: 10px 14px 11px;
+  border-radius: 12px;
+  background: rgba(14, 20, 31, 0.88);
+  border: 1px solid #2a3547;
+  border-left: 4px solid var(--c, #9fb0c8);
+  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.5);
+  transition: top 600ms ease, left 600ms ease, opacity 600ms;
+}
+.note .n-name { font-size: 19px; font-weight: 700; color: #fff; }
+.note .n-rel { font-size: 14px; color: #c6d3e6; margin-top: 2px; }
+.note .n-where { font-size: 12px; color: #8b9ab0; margin-top: 4px; letter-spacing: 0.06em; text-transform: uppercase; }
+.note.spot { border-color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35), 0 6px 30px rgba(0, 0, 0, 0.5); }
+.note.entering { opacity: 0; }

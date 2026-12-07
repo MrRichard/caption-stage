@@ -1,0 +1,8 @@
+id,name,type,aliases,sounds_like,location,parent,links
+mars,Mars,location,the Red Planet,,,,
+olympus-station,Olympus Station,location,Olympus,,,mars,
+phobos-yard,Phobos Yard,location,,fobos yard;phobos yards,,mars,
+kael-varn,Kael Varn,character,Kael,kale varn;kale barn,olympus-station,,
+ysolde,Ysolde Teague,character,Ysolde,isolde,phobos-yard,,
+the-thessaly-shard,Thessaly Shard,item,the Shard,,,,
+red-concord,Red Concord,faction,,,,,olympus-station:controls

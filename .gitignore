@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules/
+dist/
+selftest-output/
+
+# Secrets: never commit keys
+.env
+.env.*
+!.env.example
+data/secrets.json
+
+# Offline engine (large downloads; get them with `npm run setup-whisper`)
+whisper/
+*.part
+
+# Your own data (lexicon, transcripts, map memory, settings)
+data/sessions/
+data/world.json
+data/settings.json
+data/lexicon.yaml
+data/map-layout.json
+
+# Local tool settings
+.claude/settings.local.json
+.vscode/
+*.log

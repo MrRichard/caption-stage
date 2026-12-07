@@ -1,0 +1,61 @@
+# Builds installers for Windows (.exe) and Debian/Ubuntu (.deb + AppImage).
+#
+#  - Run it by hand: GitHub -> Actions -> "Build installers" -> Run workflow.
+#    The installers are attached to the run as downloadable artifacts.
+#  - Push a version tag (git tag v0.1.0 && git push origin v0.1.0) and the
+#    installers are attached to a DRAFT release. Nothing is public until you
+#    open the draft on GitHub and press Publish.
+name: Build installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write   # needed only to create the draft release on tags
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            script: dist:win
+          - os: ubuntu-latest
+            script: dist:linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+      - name: Build installers
+        run: npm run ${{ matrix.script }} -- --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: caption-stage-${{ matrix.os }}
+          path: |
+            dist/*.exe
+            dist/*.deb
+            dist/*.AppImage
+          if-no-files-found: error
+
+      - name: Attach to draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: |
+            dist/*.exe
+            dist/*.deb
+            dist/*.AppImage

@@ -1,0 +1,78 @@
+# Caption Stage lexicon - your reference bank of names.
+# Full guide: docs/CUSTOM-TERMS.md
+#
+# On first run this file is copied to data/lexicon.yaml - edit that one.
+# Saved changes are picked up while the app is running.
+
+# Background the speech engine reads before you start (helps it guess spellings).
+context: >
+  A science-fantasy campaign across the outer solar system. The crew travels
+  between Mars and the Jupiter moons.
+
+# Types: one colour each. Captions and map nodes use these colours.
+#   place: true      -> counts as a location (map structure + "current location")
+#   spotlight: true  -> most recently mentioned one glows on the map for 5 minutes
+types:
+  place:   { color: "#ffd166", label: "Places", place: true }
+  person:  { color: "#4cc9f0", label: "People", spotlight: true }
+  concept: { color: "#ff6b6b", label: "Concepts" }
+  group:   { color: "#c77dff", label: "Groups" }
+  item:    { color: "#80ed99", label: "Items" }
+
+entities:
+  # ---------- places (each one sits inside its parent) ----------
+  - id: mars
+    name: Mars
+    type: place
+    aliases: [the Red Planet]
+
+  - id: awastore
+    name: Awastore
+    type: place
+    parent: mars                       # Awastore is a community on Mars
+    sounds_like: [awa store, aqua store]
+
+  - id: right-and-honorable
+    name: Right and Honorable
+    type: place
+    parent: awastore                   # the pub is in Awastore
+    aliases: [the Right and Honorable pub]
+
+  - id: jupiter
+    name: Jupiter
+    type: place
+
+  - id: fewlia-base
+    name: Fewlia Base
+    type: place
+    parent: { id: jupiter, label: near }   # custom wording for the map line
+    sounds_like: [fuller base, folia base]
+
+  # ---------- people (location = where you usually find them) ----------
+  - id: joanna
+    name: Joanna
+    type: person
+    location: right-and-honorable
+    relations:
+      sister of: hora                  # shows as "sister of" once both are mentioned
+
+  - id: hora
+    name: Hora
+    type: person
+    location: fewlia-base
+    notes: Executive we met on Fewlia Base.
+    sounds_like: [horra]
+
+  # ---------- concepts, groups, items ----------
+  - id: drift-tithe
+    name: Drift Tithe
+    type: concept
+    relations:
+      - { to: fewlia-base, label: collected at }
+
+  - id: red-concord
+    name: Red Concord
+    type: group
+    relations:
+      controls: [awastore]
+      employs: [hora]
