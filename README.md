@@ -106,10 +106,38 @@ The app finds the files automatically and starts the server on port 8178 when it
 
 Compared with the cloud engine, Whisper has no speaker labels, roughly 1 s more delay, and is weaker on names. Your lexicon is still sent as a spelling hint, and the lexicon fixes and suggestions still apply.
 
+## Running from a USB drive (guest machines)
+
+The whole app can run from a USB drive, with nothing installed on the game host's computer. Your key, the story file, logs and map memory all stay on the drive.
+
+```
+npm run dist:win                                   # builds the portable .exe (and the installer)
+npm run usb -- --out=E:\CaptionStage               # lays out the drive
+npm run usb -- --out=E:\CaptionStage --lexicon=tonight.yaml   # later: swap in the story of the day
+```
+
+The drive ends up like this (about 300 MB with the offline engine for both Windows and Linux):
+
+```
+CaptionStage\
+  Caption Stage.exe        Windows: double-click (first start takes a few seconds)
+  Caption-Stage.AppImage   Linux (copy the AppImage from a Linux/GitHub Actions build into dist/ first)
+  .env                     your Soniox key - plain text, use a separate key you can revoke
+  README.txt               instructions for the night
+  data\lexicon.yaml        story of the day
+  data\sessions\          transcripts
+  whisper\                offline engine (CPU build + base.en model, works on any PC)
+```
+
+- **How it knows it's on a drive:** a packaged app that finds a `data` folder beside itself runs in portable mode. It reads `.env` from the drive, keeps Electron's cache in `data\.app-cache`, and the *Cloud API keys* panel saves to the drive's `.env` (OS encryption would lock the key to one computer).
+- Re-running `npm run usb` updates the program and Whisper but never overwrites the drive's key, logs or map memory, or its lexicon unless you pass `--lexicon`.
+- Options: `--model=small.en` (more accurate, slower on CPU), `--cuda` (NVIDIA build of Whisper, about 770 MB), `--no-whisper`.
+- Windows SmartScreen will warn about the unsigned program: *More info → Run anyway*.
+
 ## Building installers
 
 ```
-npm run dist:win      # Windows: dist/Caption-Stage-Setup-<version>.exe
+npm run dist:win      # Windows: dist/Caption-Stage-Setup-<version>.exe + Caption-Stage-Portable-<version>.exe
 npm run dist:linux    # Linux: .deb + .AppImage (run on Linux)
 ```
 

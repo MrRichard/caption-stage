@@ -19,8 +19,9 @@
     "setup-whisper": "node scripts/setup-whisper.js",
     "icon": "electron scripts/make-icon.js",
     "pack": "electron-builder --dir",
-    "dist:win": "electron-builder --win nsis",
-    "dist:linux": "electron-builder --linux deb AppImage"
+    "dist:win": "electron-builder --win nsis portable",
+    "dist:linux": "electron-builder --linux deb AppImage",
+    "usb": "node scripts/make-usb.js"
   },
   "build": {
     "appId": "app.captionstage.desktop",
@@ -43,7 +44,8 @@
     ],
     "win": {
       "target": [
-        "nsis"
+        "nsis",
+        "portable"
       ],
       "icon": "build/icon.png"
     },
@@ -52,6 +54,9 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "artifactName": "Caption-Stage-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Caption-Stage-Portable-${version}.${ext}"
     },
     "linux": {
       "target": [

@@ -104,11 +104,26 @@ class Settings {
   }
 }
 
-function resolveDataDir(app) {
+/**
+ * Portable mode: the packaged app runs from a folder (e.g. a USB drive) that has
+ * a `data` folder next to the program. Then .env, the lexicon, logs, settings
+ * and even Electron's cache live on the drive and nothing stays on the host PC.
+ * Returns that folder, or null when installed normally.
+ */
+function portableHome(app) {
+  if (!app.isPackaged) return null;
+  const home = process.env.PORTABLE_EXECUTABLE_DIR        // Windows portable .exe (unpacks to temp)
+    || (process.env.APPIMAGE && path.dirname(process.env.APPIMAGE)) // Linux AppImage
+    || path.dirname(app.getPath('exe'));                   // unpacked folder
+  return fs.existsSync(path.join(home, 'data')) ? home : null;
+}
+
+function resolveDataDir(app, portable = null) {
   const dir = process.env.DATA_DIR
-    || (app.isPackaged ? path.join(app.getPath('userData'), 'data') : path.join(ROOT, 'data'));
+    || (portable ? path.join(portable, 'data')
+      : app.isPackaged ? path.join(app.getPath('userData'), 'data') : path.join(ROOT, 'data'));
   fs.mkdirSync(path.join(dir, 'sessions'), { recursive: true });
   return dir;
 }
 
-module.exports = { ROOT, loadDotEnv, argValue, resolveDataDir, Settings };
+module.exports = { ROOT, loadDotEnv, argValue, portableHome, resolveDataDir, Settings };

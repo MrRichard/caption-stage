@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
+const { serverName } = require('./engines/whisper');
 
 const RELEASE = 'b5907';
 const RELEASE_URL = `https://github.com/ggml-org/whisper.cpp/releases/download/${RELEASE}`;
@@ -33,14 +34,15 @@ function hasNvidiaGpu() {
 }
 
 /** Which server build fits this machine. variant: 'auto' | 'cuda' | 'cpu'. */
-function pickBuild(variant = 'auto') {
-  if (process.platform === 'win32') {
-    if (process.arch !== 'x64') throw new Error('Only 64-bit Intel/AMD Windows is supported for the offline engine');
-    const cuda = variant === 'cuda' || (variant === 'auto' && hasNvidiaGpu());
+function pickBuild(variant = 'auto', platform = process.platform) {
+  const native = platform === process.platform;
+  if (platform === 'win32') {
+    if (native && process.arch !== 'x64') throw new Error('Only 64-bit Intel/AMD Windows is supported for the offline engine');
+    const cuda = variant === 'cuda' || (variant === 'auto' && native && hasNvidiaGpu());
     return { key: cuda ? 'win32-cuda' : 'win32-cpu', ...BUILDS[cuda ? 'win32-cuda' : 'win32-cpu'] };
   }
-  if (process.platform === 'linux' && process.arch === 'x64') return { key: 'linux-cpu', ...BUILDS['linux-cpu'] };
-  throw new Error(`No prebuilt whisper-server for ${process.platform}/${process.arch}; build whisper.cpp yourself (see README: Local Whisper)`);
+  if (platform === 'linux' && (!native || process.arch === 'x64')) return { key: 'linux-cpu', ...BUILDS['linux-cpu'] };
+  throw new Error(`No prebuilt whisper-server for ${platform}/${process.arch}; build whisper.cpp yourself (see README: Local Whisper)`);
 }
 
 async function download(url, file, { onProgress, label, sha256 } = {}) {
@@ -74,13 +76,37 @@ function extract(archive, into) {
   fs.mkdirSync(into, { recursive: true });
   // tar ships with Windows 10+ and reads .zip as well as .tar.gz.
   const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
-  execFileSync(tar, ['-xf', archive, '-C', into], { stdio: 'ignore', windowsHide: true });
+  try {
+    execFileSync(tar, ['-xf', archive, '-C', into], { stdio: 'ignore', windowsHide: true });
+  } catch (err) {
+    // Windows (and FAT/exFAT drives) can't create the archive's symlinks; fixed below.
+    if (!/\.tar\.gz$/.test(archive)) throw err;
+  }
+  // Linux libraries are linked by name (libwhisper.so.1 -> libwhisper.so.1.9.6).
+  // Replace each link with a real copy so the folder works on any drive.
+  const links = execFileSync(tar, ['-tvf', archive], { encoding: 'utf8', windowsHide: true })
+    .split(/\r?\n/)
+    .map((l) => l.match(/^l\S*\s.*\s(\S+) -> (\S+)$/))
+    .filter(Boolean)
+    .map(([, name, target]) => ({ name: path.join(into, name), target: path.join(into, path.dirname(name), target) }));
+  for (let pass = 0; pass < 4 && links.length; pass++) {
+    for (let i = links.length - 1; i >= 0; i--) {
+      const { name, target } = links[i];
+      let isRealFile = false;
+      try { isRealFile = fs.lstatSync(name).isFile(); } catch {}
+      if (isRealFile) { links.splice(i, 1); continue; }
+      if (!fs.existsSync(target)) continue; // target is itself a link not copied yet
+      fs.rmSync(name, { force: true });
+      fs.copyFileSync(target, name);
+      links.splice(i, 1);
+    }
+  }
 }
 
-function findServer(dir) {
+function findServer(dir, platform = process.platform) {
   if (!fs.existsSync(dir)) return null;
   for (const f of fs.readdirSync(dir, { withFileTypes: true, recursive: true })) {
-    if (f.isFile() && /^whisper-server(\.exe)?$/i.test(f.name)) return path.join(f.parentPath || f.path, f.name);
+    if (f.isFile() && serverName(platform).test(f.name)) return path.join(f.parentPath || f.path, f.name);
   }
   return null;
 }
@@ -89,14 +115,14 @@ function findServer(dir) {
  * Install into <dest>/whisper. Skips parts that are already there unless force.
  * Returns { exe, model, build }.
  */
-async function setupWhisper({ dest, variant = 'auto', model = DEFAULT_MODEL, force = false, onProgress, log = () => {} } = {}) {
+async function setupWhisper({ dest, variant = 'auto', model = DEFAULT_MODEL, force = false, platform = process.platform, onProgress, log = () => {} } = {}) {
   if (!MODELS[model]) throw new Error(`Unknown model "${model}". Choose: ${Object.keys(MODELS).join(', ')}`);
   const root = path.join(dest, 'whisper');
   const modelsDir = path.join(root, 'models');
   fs.mkdirSync(modelsDir, { recursive: true });
 
-  let exe = force ? null : findServer(root);
-  const build = pickBuild(variant);
+  let exe = force ? null : findServer(root, platform);
+  const build = pickBuild(variant, platform);
   if (!exe) {
     log(`Downloading whisper-server ${RELEASE} (${build.note}, ${build.size})…`);
     const archive = path.join(root, build.file);
@@ -104,9 +130,9 @@ async function setupWhisper({ dest, variant = 'auto', model = DEFAULT_MODEL, for
     log('Unpacking…');
     extract(archive, root);
     fs.rmSync(archive, { force: true });
-    exe = findServer(root);
+    exe = findServer(root, platform);
     if (!exe) throw new Error('whisper-server was not found in the downloaded archive');
-    if (process.platform !== 'win32') fs.chmodSync(exe, 0o755);
+    if (platform !== 'win32') { try { fs.chmodSync(exe, 0o755); } catch { /* FAT/exFAT drives have no exec bit */ } }
   } else {
     log(`whisper-server already installed: ${exe}`);
   }

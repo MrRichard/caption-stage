@@ -5,7 +5,7 @@ const { app, BrowserWindow, ipcMain, screen, shell, globalShortcut, session } = 
 const fs = require('fs');
 const path = require('path');
 
-const { ROOT, loadDotEnv, argValue, resolveDataDir, Settings } = require('./config');
+const { ROOT, loadDotEnv, argValue, portableHome, resolveDataDir, Settings } = require('./config');
 const { TranscriptStore } = require('./transcript-store');
 const { SessionLog } = require('./session-log');
 const { Lexicon } = require('./lexicon');
@@ -16,6 +16,12 @@ const { createEngine, listEngines } = require('./engines');
 const { shutdownWhisperServer, locateWhisper } = require('./engines/whisper');
 const { setupWhisper, pickBuild, MODELS, DEFAULT_MODEL } = require('./whisper-setup');
 
+// Running from a USB drive? Keep everything (key, data, Chromium cache) on the drive.
+const PORTABLE = portableHome(app);
+if (PORTABLE) {
+  loadDotEnv(path.join(PORTABLE, '.env'));
+  app.setPath('userData', path.join(PORTABLE, 'data', '.app-cache'));
+}
 loadDotEnv();
 
 const RENDERER = path.join(ROOT, 'src', 'renderer');
@@ -132,7 +138,7 @@ function engineOptions() {
     whisper: settings.get().whisper,
     // Where to look for whisper/ (whisper-server + models): next to the source in
     // development; in the data folder or next to the installed app otherwise.
-    searchDirs: [ROOT, dataDir, process.resourcesPath, path.dirname(app.getPath('exe'))].filter(Boolean),
+    searchDirs: [PORTABLE, ROOT, dataDir, process.resourcesPath, path.dirname(app.getPath('exe'))].filter(Boolean),
   };
 }
 
@@ -443,7 +449,7 @@ function registerIpc() {
   });
 
   // Offline engine first-run setup (whisper/ is never shipped in the installer).
-  const whisperDest = () => (app.isPackaged ? dataDir : ROOT);
+  const whisperDest = () => PORTABLE || (app.isPackaged ? dataDir : ROOT);
   let whisperSetupRunning = null;
   ipcMain.handle('engine:whisperStatus', () => {
     const { exe, model } = locateWhisper(engineOptions().searchDirs, settings.get().whisper);
@@ -517,7 +523,7 @@ function registerIpc() {
 // ---------------------------------------------------------------- startup
 
 app.whenReady().then(() => {
-  dataDir = resolveDataDir(app);
+  dataDir = resolveDataDir(app, PORTABLE);
   const example = path.join(ROOT, 'data', 'lexicon.example.yaml');
   // Keep the bundled example current (read/write rather than copy: works from inside app.asar).
   if (fs.existsSync(example) && path.resolve(example) !== path.resolve(dataDir, 'lexicon.example.yaml')) {
@@ -525,7 +531,7 @@ app.whenReady().then(() => {
   }
 
   settings = new Settings(dataDir);
-  secrets = new Secrets(dataDir);
+  secrets = new Secrets(dataDir, PORTABLE ? path.join(PORTABLE, '.env') : null);
   secrets.apply();
   store = new TranscriptStore();
   log = new SessionLog(dataDir);

@@ -363,6 +363,9 @@
   // ------------------------------------------------------------ api keys
   const KEY_ENGINES = [['soniox', 'Soniox'], ['deepgram', 'Deepgram']];
   function renderKeys(status) {
+    if (status.portable) {
+      $('keys-note').textContent = 'Running from a drive: keys are kept in the .env file on the drive (not encrypted), so they travel with it. Use a key you can revoke.';
+    }
     $('keys').replaceChildren(...KEY_ENGINES.map(([id, label]) => {
       const input = el('input', { type: 'password', placeholder: status[id] ? '•••••••• (replace)' : 'paste API key', autocomplete: 'off' });
       const save = el('button', { textContent: 'Save', onclick: async () => {
@@ -372,12 +375,12 @@
           toast(`${label} key saved`);
         } catch (err) { toast(err.message, 'error'); }
       } });
-      const st = status[id] === 'env' ? 'Using key from .env' : status[id] === 'saved' ? 'Key saved ✓' : 'No key yet';
+      const st = { env: 'Using key from .env', saved: 'Key saved ✓', drive: 'Key on this drive ✓' }[status[id]] || 'No key yet';
       const state = el('span', { className: `state${status[id] ? ' ok' : ''}`, textContent: st });
-      if (status[id] === 'saved') {
+      if (status[id] === 'saved' || status[id] === 'drive') {
         state.append(' · ', el('a', { href: '#', textContent: 'remove', onclick: async (e) => {
           e.preventDefault();
-          if (confirm(`Remove the saved ${label} key from this computer?`)) renderKeys(await cs.invoke('engine:setKey', { engine: id, key: '' }));
+          if (confirm(`Remove the saved ${label} key from ${status.portable ? 'this drive' : 'this computer'}?`)) renderKeys(await cs.invoke('engine:setKey', { engine: id, key: '' }));
         } }));
       }
       return el('div', { className: 'key-row' }, el('span', { textContent: label }), input, save, state);

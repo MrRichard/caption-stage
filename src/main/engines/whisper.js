@@ -35,6 +35,9 @@ function findFile(dir, test, depth = 3) {
   return null;
 }
 
+// A drive can hold both the Windows and the Linux build; each OS picks its own.
+const serverName = (platform) => (platform === 'win32' ? /^whisper-server\.exe$/i : /^whisper-server$/);
+
 /** Look for whisper/whisper-server(.exe) and whisper/models/*.bin under each search dir. */
 function locate(dirs, cfg) {
   let exe = cfg.serverExe || null;
@@ -42,7 +45,7 @@ function locate(dirs, cfg) {
   for (const dir of [].concat(dirs)) {
     if (!dir || dir.includes('app.asar')) continue; // can't run programs from inside the app archive
     const base = path.join(dir, 'whisper');
-    exe = exe || findFile(base, (n) => /^whisper-server(\.exe)?$/i.test(n));
+    exe = exe || findFile(base, (n) => serverName(process.platform).test(n));
     for (const pref of ['ggml-small.en', 'ggml-base.en', 'ggml-medium.en', 'ggml-']) {
       if (model) break;
       model = findFile(path.join(base, 'models'), (n) => n.startsWith(pref) && n.endsWith('.bin'), 1);
@@ -225,4 +228,4 @@ function shutdownWhisperServer() {
   if (serverProc) { serverProc.kill(); serverProc = null; }
 }
 
-module.exports = { WhisperEngine, shutdownWhisperServer, locateWhisper: locate };
+module.exports = { WhisperEngine, shutdownWhisperServer, locateWhisper: locate, serverName };
