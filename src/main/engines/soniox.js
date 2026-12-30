@@ -2,14 +2,20 @@
 // Docs: https://docs.soniox.com/stt/api-reference/websocket-api
 const WebSocket = require('ws');
 const { BaseEngine } = require('./base');
+const { OggOpusStream } = require('../ogg-opus');
 
 const URL = 'wss://stt-rt.soniox.com/transcribe-websocket';
+const PING_EVERY_MS = 2000;     // measures how far behind the upload is
 const MAX_CONTEXT_CHARS = 9000; // API limit is ~8k tokens (~10k chars)
 
 class SonioxEngine extends BaseEngine {
   constructor(opts) {
     super(opts);
     if (!opts.apiKey) throw new Error('SONIOX_API_KEY is not set (see .env.example)');
+    this.compress = opts.compressAudio !== false;
+    this.pings = new Map();
+    this.pingId = 0;
+    this.rtt = null;
     this.model = opts.model || process.env.SONIOX_MODEL || 'stt-rt-v6';
   }
 
@@ -29,9 +35,9 @@ class SonioxEngine extends BaseEngine {
 
     return {
       model: this.model,
-      audio_format: 'pcm_s16le',
-      sample_rate: 16000,
-      num_channels: 1,
+      ...(this.compress
+        ? { audio_format: 'auto' } // Ogg/Opus, ~24 kbps
+        : { audio_format: 'pcm_s16le', sample_rate: 16000, num_channels: 1 }), // 256 kbps
       language_hints: languageHints,
       enable_speaker_diarization: diarize,
       enable_endpoint_detection: true,
@@ -43,11 +49,13 @@ class SonioxEngine extends BaseEngine {
     if (this.isActive) return Promise.resolve();
     this.setState('connecting');
     return new Promise((resolve) => {
-      const ws = new WebSocket(URL, { headers: { Authorization: `Bearer ${this.opts.apiKey}` } });
+      const ws = new WebSocket(this.opts.url || URL, { ...this.opts.wsOptions, headers: { Authorization: `Bearer ${this.opts.apiKey}` } });
       this.ws = ws;
 
       ws.on('open', () => {
+        this.encoder = this.compress ? new OggOpusStream() : null; // each stream needs its own header
         ws.send(JSON.stringify(this.buildConfig()));
+        this.startPings();
         this.setState('open', this.model);
         this.flushQueue();
         resolve();
@@ -61,13 +69,17 @@ class SonioxEngine extends BaseEngine {
       });
 
       ws.on('error', (err) => {
+        if (this.ws !== ws) return;
+        this.stopStream();
         this.setState('error', err.message);
         resolve();
       });
 
-      ws.on('close', () => {
+      ws.on('close', (code) => {
+        if (this.ws !== ws) { resolve(); return; }
+        this.stopStream();
         this.assembler.boundary();
-        if (this.state !== 'error') this.setState('closed');
+        if (this.state !== 'error') this.setState('closed', `code ${code}`);
         this.ws = null;
         resolve();
       });
@@ -80,7 +92,12 @@ class SonioxEngine extends BaseEngine {
       this.setState('error', `${msg.error_type || msg.error_code}: ${msg.error_message || ''}`);
       return;
     }
-    if (msg.type === 'pong') return;
+    if (msg.type === 'pong') {
+      const sent = this.pings.get(msg.id);
+      if (sent) this.rtt = Date.now() - sent;
+      this.pings.delete(msg.id);
+      return;
+    }
 
     const nonFinal = [];
     for (const tok of msg.tokens || []) {
@@ -99,7 +116,36 @@ class SonioxEngine extends BaseEngine {
   }
 
   _sendAudio(buf) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(buf);
+    if (this.ws?.readyState !== WebSocket.OPEN) return;
+    const out = this.encoder ? this.encoder.encode(buf) : buf;
+    if (out.length) this.ws.send(out); // an empty frame would end the stream
+  }
+
+  startPings() {
+    this.pings.clear();
+    this.rtt = null;
+    const ping = () => {
+      if (this.ws?.readyState !== WebSocket.OPEN) return;
+      this.pings.set(++this.pingId, Date.now());
+      this.ws.send(JSON.stringify({ type: 'ping', id: this.pingId }));
+    };
+    ping();
+    this.pingTimer = setInterval(ping, PING_EVERY_MS);
+  }
+
+  stopStream() {
+    clearInterval(this.pingTimer);
+    this.pings.clear();
+    this.rtt = null;
+    this.encoder?.close();
+    this.encoder = null;
+  }
+
+  /** Last ping round trip, or how long the oldest unanswered ping has waited. */
+  lagMs(now = Date.now()) {
+    const oldest = this.pings.values().next().value;
+    if (this.rtt == null && oldest == null) return null;
+    return Math.max(this.rtt ?? 0, oldest ? now - oldest : 0);
   }
 
   finalize() {
@@ -113,6 +159,7 @@ class SonioxEngine extends BaseEngine {
   close() {
     const ws = this.ws;
     if (!ws) return Promise.resolve();
+    clearInterval(this.pingTimer);
     this.setState('closing');
     return new Promise((resolve) => {
       const done = () => { clearTimeout(timer); resolve(); };

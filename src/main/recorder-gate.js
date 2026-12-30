@@ -82,7 +82,14 @@ class RecorderGate extends EventEmitter {
   /** Called for every ~100 ms chunk of microphone audio. */
   audio(buf) {
     if (this.sending) {
-      this.engine?.sendAudio(buf);
+      const eng = this.engine;
+      // Stream dropped mid-sentence: reconnect now (at most once a second) and
+      // let the engine queue audio meanwhile, so no words are lost.
+      if (eng?.state === 'closed' && Date.now() - (this.lastReconnect || 0) > 1000) {
+        this.lastReconnect = Date.now();
+        eng.connect().catch(() => {});
+      }
+      eng?.sendAudio(buf);
       return;
     }
     const max = this.getSettings().prerollMs * BYTES_PER_MS;

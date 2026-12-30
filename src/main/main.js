@@ -13,6 +13,7 @@ const { WorldState } = require('./world-state');
 const { RecorderGate } = require('./recorder-gate');
 const { Secrets } = require('./secrets');
 const { createEngine, listEngines } = require('./engines');
+const { connectionHealth, failureReason } = require('./health');
 const { shutdownWhisperServer, locateWhisper } = require('./engines/whisper');
 const { setupWhisper, pickBuild, MODELS, DEFAULT_MODEL } = require('./whisper-setup');
 
@@ -134,6 +135,7 @@ function engineOptions() {
     terms: lexicon.terms(),
     contextText: lexicon.contextText,
     diarize: true,
+    compressAudio: settings.get().compressAudio,
     maxChars: settings.get().display.maxCharsPerCard,
     whisper: settings.get().whisper,
     // Where to look for whisper/ (whisper-server + models): next to the source in
@@ -162,6 +164,9 @@ function setEngine(name) {
     toOperator('engine:status', { name, ...st });
     if (st.state === 'error' && st.detail !== lastLoggedError) log.write('engine.error', { detail: st.detail });
     lastLoggedError = st.state === 'error' ? st.detail : null;
+    if (st.state === 'open') log.write('engine.open', { engine: name });
+    if (st.state === 'closed') log.write('engine.closed', { engine: name, detail: st.detail, whileTalking: gate.sending });
+    updateHealth();
   });
   engine.on('partial', ({ text, stable, speaker }) => {
     store.updateLive(text, speakerOverride ?? speaker, stable);
@@ -184,17 +189,25 @@ function restartEngine() {
 // While you're talking, if the cloud engine errors, can't connect, or stops
 // replying for `stallSeconds`, switch to the fallback engine (local Whisper)
 // and hand it the audio that hadn't been captioned yet.
+let health = { level: 'off', lagMs: null, text: '' };
+function updateHealth() {
+  const next = connectionHealth({
+    engineName,
+    state: engine ? engine.state : engineStatus.state,
+    lagMs: engine ? engine.lagMs() : null,
+    sending: gate.sending,
+  });
+  if (next.level !== health.level) log.write('engine.health', { engine: engineName, level: next.level, lagMs: next.lagMs });
+  if (next.text !== health.text || next.level !== health.level) toOperator('engine:health', next);
+  health = next;
+}
+
 function watchdog() {
+  updateHealth();
   const s = settings.get();
   const fallback = s.fallbackEngine;
-  if (!fallback || engineName === fallback || engineName === 'mock' || !gate.sending) return;
-  const now = Date.now();
-  const limit = s.stallSeconds * 1000;
-  let reason = null;
-  if (!engine) reason = engineStatus.detail || 'engine unavailable';
-  else if (engine.state === 'error') reason = engineStatus.detail || 'error';
-  else if (engine.state === 'connecting' && now - engine.stateSince > limit) reason = 'could not connect';
-  else if (engine.isOpen && engine.lastSentAt - engine.lastHeardAt > limit) reason = `no reply for ${s.stallSeconds}s`;
+  if (!fallback || engineName === fallback || engineName === 'mock' ) return;
+  const reason = failureReason({ engine, detail: engineStatus.detail, stallSeconds: s.stallSeconds, sending: gate.sending });
   if (reason) failover(fallback, reason);
 }
 
@@ -342,6 +355,7 @@ function registerIpc() {
     engines: listEngines(),
     engine: { name: engineName, ...engineStatus },
     failedOverFrom,
+    health,
     lexicon: lexicon.summary(),
     segments: store.list(),
     sessionId: log.id,
@@ -473,6 +487,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('engine:switch', (_e, name) => {
+    log.write('engine.switch', { from: engineName, to: name });
     settings.patch({ engine: name });
     failedOverFrom = null;
     setEngine(name);

@@ -15,7 +15,7 @@
     "mock": "electron . --engine=mock",
     "check": "node scripts/check.js",
     "selftest": "electron . --engine=mock --selftest=selftest-output",
-    "test": "node scripts/test-lexicon.js && node scripts/test-whisper.js",
+    "test": "node scripts/test-lexicon.js && node scripts/test-whisper.js && node scripts/test-network.js",
     "setup-whisper": "node scripts/setup-whisper.js",
     "icon": "electron scripts/make-icon.js",
     "pack": "electron-builder --dir",
@@ -77,6 +77,7 @@
   },
   "dependencies": {
     "js-yaml": "^4.1.0",
+    "opusscript": "^0.1.1",
     "ws": "^8.18.0"
   },
   "devDependencies": {

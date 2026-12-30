@@ -77,7 +77,7 @@ function extract(archive, into) {
   // tar ships with Windows 10+ and reads .zip as well as .tar.gz.
   const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
   try {
-    execFileSync(tar, ['-xf', archive, '-C', into], { stdio: 'ignore', windowsHide: true });
+    execFileSync(tar, ['-xmf', archive, '-C', into], { stdio: 'ignore', windowsHide: true });
   } catch (err) {
     // Windows (and FAT/exFAT drives) can't create the archive's symlinks; fixed below.
     if (!/\.tar\.gz$/.test(archive)) throw err;

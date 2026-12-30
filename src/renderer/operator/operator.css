@@ -220,3 +220,10 @@ button.subtle { background: transparent; border-color: transparent; color: var(-
 
 .whisper-setup { display: flex; flex-direction: column; gap: 8px; }
 .whisper-setup progress { width: 100%; }
+
+/* Connection light: green keeping up, yellow slow, red falling behind or lost */
+.health { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.health .bulb { width: 12px; height: 12px; border-radius: 50%; background: #4a5160; }
+.health.good .bulb { background: #3ddc84; box-shadow: 0 0 8px 2px rgba(61, 220, 132, .65); }
+.health.slow .bulb { background: #ffc93c; box-shadow: 0 0 8px 2px rgba(255, 201, 60, .65); }
+.health.bad .bulb { background: #ff4d4d; box-shadow: 0 0 10px 3px rgba(255, 77, 77, .75); }

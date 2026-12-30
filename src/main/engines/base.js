@@ -63,12 +63,15 @@ class BaseEngine extends EventEmitter {
     if (this.state === 'open') {
       this.lastSentAt = Date.now();
       this._sendAudio(buf);
-    } else if (this.state === 'connecting') {
+    } else { // connecting, or the stream just dropped: hold it for the new connection
       this.queue.push(buf);
       this.queueBytes += buf.length;
       while (this.queueBytes > MAX_QUEUE_BYTES) this.queueBytes -= this.queue.shift().length;
     }
   }
+
+  /** How far behind the connection is, in ms. null = this engine can't tell. */
+  lagMs() { return null; }
 
   takeUnconfirmedAudio() {
     const out = this.unconfirmed;

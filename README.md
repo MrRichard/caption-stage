@@ -34,6 +34,12 @@ The stage window opens on your second monitor if one is connected (fullscreen). 
 - Audio is only sent while push-to-talk is held or recording is locked open. About 0.4 s of pre-roll is kept, so a word you start just before pressing isn't clipped. There's a short hangover after release so the last word isn't cut off either.
 - While the gate is closed, the stream is kept warm with keepalives. It closes completely after 90 s idle (`idleDisconnectSec` in `data/settings.json`), and reconnects on the next press. Audio captured while it reconnects is buffered, not lost.
 
+### Slow connections
+
+Audio goes to Soniox as Opus at about 24 kbps, instead of 256 kbps for raw audio. Set `"compressAudio": false` in `data/settings.json` to go back to raw.
+
+The light in the top bar shows how far behind the connection is: **green** under 1 s, **yellow** 1-3 s, **red** over 3 s or disconnected, **grey** when nothing is connected (before you talk, or on Local Whisper). At `stallSeconds` (8 s) behind, the app switches to Local Whisper. Changes are saved in the session log as `engine.health`, along with `engine.open`, `engine.closed`, `engine.switch` and `engine.failover`.
+
 ## Lexicon: your reference bank
 
 Edit `data/lexicon.yaml` (created from `lexicon.example.yaml` on first run). Changes are picked up when you save. A CSV sheet also works: point `lexiconFile` in `data/settings.json` at it, using the columns shown in `data/lexicon.example.csv`.

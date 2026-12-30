@@ -60,6 +60,7 @@ const DEFAULT_SETTINGS = {
   },
   // Fallback when the cloud is unreachable or stalls
   fallbackEngine: 'whisper', // engine to switch to automatically (null = never)
+  compressAudio: true,       // send Opus (~24 kbps) instead of raw audio (256 kbps) to Soniox
   stallSeconds: 8,           // no reply from the cloud for this long while talking = stalled
   whisper: {
     serverExe: '',           // path to whisper-server.exe (auto-detected under ./whisper if empty)

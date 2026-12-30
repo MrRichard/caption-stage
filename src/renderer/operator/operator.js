@@ -352,6 +352,13 @@
     }
   }
 
+  function renderHealth(h) {
+    $('health').className = `health ${h.level}`;
+    $('health-text').textContent = h.level === 'off' ? '' : h.text;
+    $('health').title = `Connection to the caption service: ${h.text || 'not connected'}`;
+  }
+  cs.on('engine:health', renderHealth);
+
   function renderEngine(st) {
     const pill = $('engine-status');
     pill.textContent = st.detail ? `${st.state}: ${st.detail}` : st.state;
@@ -545,6 +552,7 @@
     state.engines = init.engines;
     $('engine').replaceChildren(...init.engines.map((e) => el('option', { value: e.id, textContent: e.label })));
     renderEngine(init.engine);
+    if (init.health) renderHealth(init.health);
     if (init.failedOverFrom) showFailover({ from: init.failedOverFrom });
     cs.invoke('engine:keys').then((k) => k && renderKeys(k));
     renderWhisperSetup();
